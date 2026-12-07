@@ -1,0 +1,12 @@
+{
+  "hosting": {
+    "public": "hosting",
+    "headers": [
+      {
+        "source": "/.well-known/assetlinks.json",
+        "headers": [{ "key": "Content-Type", "value": "application/json" }]
+      }
+    ],
+    "rewrites": [{ "source": "/shipment/v1", "destination": "/index.html" }]
+  }
+}

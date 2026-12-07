@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.example.leech",
+      "sha256_cert_fingerprints": [
+        "50:B8:53:70:4E:32:94:42:B5:D0:72:FA:77:AE:A2:AE:30:5C:BB:84:1B:F6:6C:78:B5:BA:88:E8:DB:EC:EB:41"
+      ]
+    }
+  }
+]
