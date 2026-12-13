@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
@@ -42,7 +44,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import com.example.leech.R
-import com.example.leech.model.Shipment
 import com.example.leech.model.canDelete
 import com.example.leech.model.canEdit
 import com.example.leech.ui.theme.CreateShipmentYellow
@@ -51,7 +52,8 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun ShipmentsScreen(
-    shipments: List<Shipment>,
+    state: ShipmentsUiState,
+    onRetry: () -> Unit,
     onOpenShipment: (String) -> Unit,
     onCreateShipment: () -> Unit,
     onEditShipment: (String) -> Unit,
@@ -63,9 +65,11 @@ fun ShipmentsScreen(
     val scope = rememberCoroutineScope()
     val unavailable = stringResource(R.string.menu_unavailable)
     val createShipment = stringResource(R.string.create_shipment)
+    val loadingDescription = stringResource(R.string.shipments_loading)
 
     Scaffold(
         floatingActionButton = {
+            if (state is ShipmentsUiState.Loading || state is ShipmentsUiState.Error) return@Scaffold
             FloatingActionButton(
                 onClick = onCreateShipment,
                 modifier = Modifier.padding(end = 12.dp, bottom = 16.dp)
@@ -120,48 +124,63 @@ fun ShipmentsScreen(
                     }
                 }
             }
-            if (shipments.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            when (state) {
+                ShipmentsUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.semantics { contentDescription = loadingDescription }
+                    )
+                }
+                ShipmentsUiState.Empty -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(stringResource(R.string.shipments_empty))
                 }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 128.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(shipments, key = { it.number }) { shipment ->
-                        Box {
-                            ShipmentCard(
-                                shipment = shipment,
-                                onOpen = { onOpenShipment(shipment.number) },
-                                onActions = if (shipment.canDelete) {
-                                    { menuNumber = shipment.number }
-                                } else {
-                                    null
-                                }
-                            )
-                            if (shipment.canDelete) {
-                                DropdownMenu(
-                                    expanded = menuNumber == shipment.number,
-                                    onDismissRequest = { menuNumber = null }
-                                ) {
-                                    if (shipment.canEdit) {
+                ShipmentsUiState.Error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(stringResource(R.string.shipments_load_error))
+                        Button(onClick = onRetry) { Text(stringResource(R.string.shipments_retry)) }
+                    }
+                }
+                is ShipmentsUiState.Content -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 128.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(state.shipments, key = { it.number }) { shipment ->
+                            Box {
+                                ShipmentCard(
+                                    shipment = shipment,
+                                    onOpen = { onOpenShipment(shipment.number) },
+                                    onActions = if (shipment.canDelete) {
+                                        { menuNumber = shipment.number }
+                                    } else {
+                                        null
+                                    }
+                                )
+                                if (shipment.canDelete) {
+                                    DropdownMenu(
+                                        expanded = menuNumber == shipment.number,
+                                        onDismissRequest = { menuNumber = null }
+                                    ) {
+                                        if (shipment.canEdit) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.edit_shipment)) },
+                                                onClick = {
+                                                    menuNumber = null
+                                                    onEditShipment(shipment.number)
+                                                }
+                                            )
+                                        }
                                         DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.edit_shipment)) },
+                                            text = { Text(stringResource(R.string.delete_shipment)) },
                                             onClick = {
                                                 menuNumber = null
-                                                onEditShipment(shipment.number)
+                                                deleteNumber = shipment.number
                                             }
                                         )
                                     }
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.delete_shipment)) },
-                                        onClick = {
-                                            menuNumber = null
-                                            deleteNumber = shipment.number
-                                        }
-                                    )
                                 }
                             }
                         }
