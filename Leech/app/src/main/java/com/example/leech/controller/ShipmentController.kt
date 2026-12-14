@@ -8,22 +8,61 @@ import com.example.leech.model.ShipmentDraft
 import com.example.leech.model.ShipmentStore
 import com.example.leech.model.canDelete
 import com.example.leech.model.canEdit
+import com.example.leech.view.ShipmentsUiState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class ShipmentController(
     private val store: ShipmentStore,
-    selectedNumber: String?,
-    editingNumber: String?
+    private var pendingSelectedNumber: String?,
+    private var pendingEditingNumber: String?
 ) {
-    var shipments by mutableStateOf(store.load())
+    var uiState by mutableStateOf<ShipmentsUiState>(ShipmentsUiState.Loading)
         private set
 
-    private var nextNumber = store.nextNumber(shipments)
+    private var shipments: List<Shipment>
+        get() = (uiState as? ShipmentsUiState.Content)?.shipments.orEmpty()
+        set(items) {
+            uiState = if (items.isEmpty()) ShipmentsUiState.Empty else ShipmentsUiState.Content(items)
+        }
 
-    var selected by mutableStateOf(selectedNumber?.let(::find))
+    private var nextNumber = 1
+    private var loading = false
+
+    var selected by mutableStateOf<Shipment?>(null)
         private set
 
-    var editor by mutableStateOf(editingNumber?.takeIf { it == NEW || find(it)?.canEdit == true })
+    var editor by mutableStateOf<String?>(null)
         private set
+
+    val selectedNumber: String? get() = selected?.number ?: pendingSelectedNumber
+    val editingNumber: String? get() = editor ?: pendingEditingNumber
+
+    suspend fun load() {
+        if (loading) return
+        loading = true
+        uiState = ShipmentsUiState.Loading
+        try {
+            val (items, next) = withContext(Dispatchers.IO) {
+                //check(false) {"Test"}
+                val saved = store.load()
+                saved to store.nextNumber(saved)
+            }
+            nextNumber = next
+            shipments = items
+            selected = pendingSelectedNumber?.let(::find)
+            editor = pendingEditingNumber?.takeIf { it == NEW || find(it)?.canEdit == true }
+            pendingSelectedNumber = null
+            pendingEditingNumber = null
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            uiState = ShipmentsUiState.Error
+        } finally {
+            loading = false
+        }
+    }
 
     val editedShipment: Shipment?
         get() = editor?.let(::find)

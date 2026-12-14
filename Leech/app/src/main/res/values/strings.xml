@@ -45,4 +45,11 @@
     <string name="save_shipment">Сохранить</string>
     <string name="shipment_initial_stage">Заявка создана</string>
     <string name="shipment_manager_unassigned">Менеджер ещё не назначен</string>
+    <string name="login_wait">Подключение…</string>
+    <string name="login_try_later">Слишком много попыток. Попробуйте через минуту.</string>
+    <string name="login_connection_error">Не удалось подключиться к серверу.</string>
+    <string name="login_session_expired">Сеанс завершён. Войдите снова.</string>
+    <string name="shipments_loading">Загрузка поставок</string>
+    <string name="shipments_load_error">Не удалось загрузить поставки.</string>
+    <string name="shipments_retry">Повторить</string>
 </resources>

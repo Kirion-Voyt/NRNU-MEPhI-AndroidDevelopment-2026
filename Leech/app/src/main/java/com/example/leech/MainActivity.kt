@@ -8,9 +8,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
 import com.example.leech.controller.LoginController
 import com.example.leech.controller.ShipmentController
 import com.example.leech.model.Shipment
@@ -22,6 +25,8 @@ import com.example.leech.view.ShipmentDetailsScreen
 import com.example.leech.view.ShipmentEditorScreen
 import com.example.leech.view.ShipmentsScreen
 
+import kotlinx.coroutines.launch
+
 class MainActivity : ComponentActivity() {
     private lateinit var login: LoginController
     private lateinit var shipments: ShipmentController
@@ -29,8 +34,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        login = LoginController(true)
-        // login = LoginController(savedInstanceState?.getBoolean(SIGNED_IN) == true)
+        login = ViewModelProvider(this)[LoginController::class.java]
         shipments = ShipmentController(
             ShipmentStore(applicationContext),
             savedInstanceState?.getString(SELECTED_SHIPMENT),
@@ -44,6 +48,10 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
         setContent {
+            LaunchedEffect(login.isSignedIn) {
+                //kotlinx.coroutines.delay(2_000)
+                if (login.isSignedIn) shipments.load()
+            }
             val selected = shipments.selected
             val shared = sharedView
             BackHandler {
@@ -51,6 +59,8 @@ class MainActivity : ComponentActivity() {
                     shared != null -> closeSharedShipment()
                     shipments.editor != null -> shipments.closeEditor()
                     selected != null -> shipments.close()
+                    login.busy -> Unit
+                    login.isSignedIn -> login.logout(::finishAndRemoveTask)
                     else -> finishAndRemoveTask()
                 }
             }
@@ -77,7 +87,8 @@ class MainActivity : ComponentActivity() {
                         onShare = { shareShipment(selected) }
                     )
                     login.isSignedIn -> ShipmentsScreen(
-                        shipments = shipments.shipments,
+                        state = shipments.uiState,
+                        onRetry = { lifecycleScope.launch { shipments.load() } },
                         onOpenShipment = shipments::open,
                         onCreateShipment = shipments::create,
                         onEditShipment = shipments::edit,
@@ -89,6 +100,7 @@ class MainActivity : ComponentActivity() {
                         onLoginChange = login::changeLogin,
                         onPasswordChange = login::changePassword,
                         onSubmit = login::submit,
+                        busy = login.busy,
                         onRegister = login::register
                     )
                 }
@@ -104,9 +116,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putBoolean(SIGNED_IN, login.isSignedIn)
-        outState.putString(SELECTED_SHIPMENT, shipments.selected?.number)
-        outState.putString(SHIPMENT_EDITOR, shipments.editor)
+        outState.putString(SELECTED_SHIPMENT, shipments.selectedNumber)
+        outState.putString(SHIPMENT_EDITOR, shipments.editingNumber)
         outState.putString(SHARED_SHIPMENT, sharedView?.restoreLink)
     }
 
@@ -142,7 +153,6 @@ class MainActivity : ComponentActivity() {
 
     private data class SharedView(val shipment: Shipment?, val restoreLink: String)
     private companion object {
-        const val SIGNED_IN = "signed_in"
         const val SELECTED_SHIPMENT = "selected_shipment"
         const val SHIPMENT_EDITOR = "shipment_editor"
         const val SHARED_SHIPMENT = "shared_shipment"
