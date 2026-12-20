@@ -24,17 +24,21 @@ import com.example.leech.view.LoginScreen
 import com.example.leech.view.ShipmentDetailsScreen
 import com.example.leech.view.ShipmentEditorScreen
 import com.example.leech.view.ShipmentsScreen
+import kotlinx.coroutines.delay
 
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
+
+private const val OFFLINE_MODE = true
 
 class MainActivity : ComponentActivity() {
-    private lateinit var login: LoginController
+    private val offline = BuildConfig.DEBUG && OFFLINE_MODE
     private lateinit var shipments: ShipmentController
     private var sharedView by mutableStateOf<SharedView?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        login = ViewModelProvider(this)[LoginController::class.java]
+        val login = if (offline) null else ViewModelProvider(this)[LoginController::class.java]
         shipments = ShipmentController(
             ShipmentStore(applicationContext),
             savedInstanceState?.getString(SELECTED_SHIPMENT),
@@ -43,14 +47,17 @@ class MainActivity : ComponentActivity() {
         sharedView = if (savedInstanceState == null) {
             sharedViewFrom(intent)
         } else {
-            savedInstanceState.getString(SHARED_SHIPMENT)?.let { decodeSharedView(Uri.parse(it)) }
+            savedInstanceState.getString(SHARED_SHIPMENT)?.let {
+                decodeSharedView(Uri.parse(it))
+            }
         }
 
         enableEdgeToEdge()
         setContent {
-            LaunchedEffect(login.isSignedIn) {
-                //kotlinx.coroutines.delay(2_000)
-                if (login.isSignedIn) shipments.load()
+            val canOpenShipments = offline || login?.isSignedIn == true
+            LaunchedEffect(canOpenShipments) {
+                //delay(2_000.milliseconds)
+                if (canOpenShipments) shipments.load()
             }
             val selected = shipments.selected
             val shared = sharedView
@@ -59,8 +66,8 @@ class MainActivity : ComponentActivity() {
                     shared != null -> closeSharedShipment()
                     shipments.editor != null -> shipments.closeEditor()
                     selected != null -> shipments.close()
-                    login.busy -> Unit
-                    login.isSignedIn -> login.logout(::finishAndRemoveTask)
+                    login?.busy == true -> Unit
+                    login?.isSignedIn == true -> login.logout(::finishAndRemoveTask)
                     else -> finishAndRemoveTask()
                 }
             }
@@ -70,7 +77,7 @@ class MainActivity : ComponentActivity() {
                         shipment = shared.shipment,
                         onBack = ::closeSharedShipment
                     )
-                    login.isSignedIn && shipments.editor != null -> ShipmentEditorScreen(
+                    canOpenShipments && shipments.editor != null -> ShipmentEditorScreen(
                         shipment = shipments.editedShipment,
                         onBack = shipments::closeEditor,
                         onSave = { draft ->
@@ -81,12 +88,12 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     )
-                    login.isSignedIn && selected != null -> ShipmentDetailsScreen(
+                    canOpenShipments && selected != null -> ShipmentDetailsScreen(
                         shipment = selected,
                         onBack = shipments::close,
                         onShare = { shareShipment(selected) }
                     )
-                    login.isSignedIn -> ShipmentsScreen(
+                    canOpenShipments -> ShipmentsScreen(
                         state = shipments.uiState,
                         onRetry = { lifecycleScope.launch { shipments.load() } },
                         onOpenShipment = shipments::open,
@@ -94,7 +101,7 @@ class MainActivity : ComponentActivity() {
                         onEditShipment = shipments::edit,
                         onDeleteShipment = shipments::delete
                     )
-                    else -> LoginScreen(
+                    login != null -> LoginScreen(
                         form = login.form,
                         message = login.message,
                         onLoginChange = login::changeLogin,
