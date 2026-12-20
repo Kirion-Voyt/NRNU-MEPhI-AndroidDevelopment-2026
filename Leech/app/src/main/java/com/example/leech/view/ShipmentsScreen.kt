@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,6 +54,9 @@ import com.example.leech.viewmodel.ShipmentsScreenUiState
 @Composable
 fun ShipmentsScreen(
     uiState: ShipmentsScreenUiState,
+    listState: LazyListState = rememberLazyListState(),
+    selectedNumber: String? = null,
+    editing: Boolean = false,
     onRetry: () -> Unit = {},
     onOpenShipment: (String) -> Unit = {},
     onCreateShipment: () -> Unit = {},
@@ -69,7 +75,7 @@ fun ShipmentsScreen(
 
     Scaffold(
         floatingActionButton = {
-            if (state is ShipmentsUiState.Loading || state is ShipmentsUiState.Error) return@Scaffold
+            if (editing || state is ShipmentsUiState.Loading || state is ShipmentsUiState.Error) return@Scaffold
             FloatingActionButton(
                 onClick = onCreateShipment,
                 modifier = Modifier.padding(end = 12.dp, bottom = 16.dp)
@@ -143,22 +149,26 @@ fun ShipmentsScreen(
                 }
                 is ShipmentsUiState.Content -> {
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 128.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(state.shipments, key = { it.number }) { shipment ->
-                            Box {
+                            val highlight = if (shipment.number == selectedNumber) {
+                                Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.large)
+                            } else Modifier
+                            Box(highlight) {
                                 ShipmentCard(
                                     shipment = shipment,
-                                    onOpen = { onOpenShipment(shipment.number) },
-                                    onActions = if (shipment.canDelete) {
+                                    onOpen = if (editing) null else ({ onOpenShipment(shipment.number) }),
+                                    onActions = if (!editing && shipment.canDelete) {
                                         { menuNumber = shipment.number }
                                     } else {
                                         null
                                     }
                                 )
-                                if (shipment.canDelete) {
+                                if (!editing && shipment.canDelete) {
                                     DropdownMenu(
                                         expanded = menuNumber == shipment.number,
                                         onDismissRequest = { menuNumber = null }

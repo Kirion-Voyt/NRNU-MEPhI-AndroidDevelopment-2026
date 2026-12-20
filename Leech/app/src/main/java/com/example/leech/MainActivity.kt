@@ -20,20 +20,21 @@ import com.example.leech.model.Shipment
 import com.example.leech.model.ShipmentSnapshotLink
 import com.example.leech.ui.theme.LeechTheme
 import com.example.leech.view.LoginScreen
-import com.example.leech.view.ShipmentDetailsScreen
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.example.leech.view.ShipmentList
+import com.example.leech.view.SharedDetailRoute
 import com.example.leech.view.ShipmentsRoute
 
 
-private const val OFFLINE_MODE = true
-
 class MainActivity : ComponentActivity() {
-    private val offline = BuildConfig.DEBUG && OFFLINE_MODE
+    private lateinit var login: LoginViewModel
     private lateinit var shipments: ShipmentsViewModel
     private var sharedView by mutableStateOf<SharedView?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val login = if (offline) null else ViewModelProvider(this)[LoginViewModel::class.java]
+        login = ViewModelProvider(this)[LoginViewModel::class.java]
         shipments = ViewModelProvider(this)[ShipmentsViewModel::class.java]
         sharedView = if (savedInstanceState == null) {
             sharedViewFrom(intent)
@@ -45,27 +46,29 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
         setContent {
-            val auth = login?.state?.collectAsStateWithLifecycle()?.value
-            LaunchedEffect(auth?.signedIn) {
-                if (offline || auth?.signedIn == true) shipments.loadIfNeeded()
+            val auth by login.state.collectAsStateWithLifecycle()
+            LaunchedEffect(auth.signedIn) {
+                if (auth.signedIn) shipments.loadIfNeeded()
             }
+            val stack = rememberNavBackStack(ShipmentList)
+            val listState = rememberLazyListState()
             val shared = sharedView
             BackHandler {
                 when {
                     shared != null -> closeSharedShipment()
-                    auth?.busy == true -> Unit
-                    auth?.signedIn == true -> login?.logout(::finishAndRemoveTask)
+                    auth.busy -> Unit
+                    auth.signedIn -> login.logout(::finishAndRemoveTask)
                     else -> finishAndRemoveTask()
                 }
             }
             LeechTheme {
                 when {
-                    shared != null -> ShipmentDetailsScreen(
+                    shared != null -> SharedDetailRoute(
                         shipment = shared.shipment,
                         onBack = ::closeSharedShipment
                     )
-                    offline || auth?.signedIn == true -> ShipmentsRoute(shipments, ::shareShipment)
-                    login != null && auth != null -> LoginScreen(
+                    auth.signedIn -> ShipmentsRoute(shipments, stack, listState, ::shareShipment)
+                    else -> LoginScreen(
                         form = auth.form,
                         message = auth.message,
                         onLoginChange = login::changeLogin,

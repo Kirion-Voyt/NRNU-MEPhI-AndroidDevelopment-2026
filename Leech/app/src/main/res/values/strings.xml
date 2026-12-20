@@ -52,4 +52,6 @@
     <string name="shipments_loading">Загрузка поставок</string>
     <string name="shipments_load_error">Не удалось загрузить поставки.</string>
     <string name="shipments_retry">Повторить</string>
+    <string name="shipment_missing">Поставка не найдена</string>
+    <string name="shipment_select">Выберите поставку</string>
 </resources>
