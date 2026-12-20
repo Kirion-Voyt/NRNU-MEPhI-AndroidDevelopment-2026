@@ -20,7 +20,10 @@ import com.example.leech.model.Shipment
 import com.example.leech.model.ShipmentSnapshotLink
 import com.example.leech.ui.theme.LeechTheme
 import com.example.leech.view.LoginScreen
-import com.example.leech.view.ShipmentDetailsScreen
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.example.leech.view.ShipmentList
+import com.example.leech.view.SharedDetailRoute
 import com.example.leech.view.ShipmentsRoute
 
 
@@ -47,6 +50,8 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(auth.signedIn) {
                 if (auth.signedIn) shipments.loadIfNeeded()
             }
+            val stack = rememberNavBackStack(ShipmentList)
+            val listState = rememberLazyListState()
             val shared = sharedView
             BackHandler {
                 when {
@@ -58,11 +63,11 @@ class MainActivity : ComponentActivity() {
             }
             LeechTheme {
                 when {
-                    shared != null -> ShipmentDetailsScreen(
+                    shared != null -> SharedDetailRoute(
                         shipment = shared.shipment,
                         onBack = ::closeSharedShipment
                     )
-                    auth.signedIn -> ShipmentsRoute(shipments, ::shareShipment)
+                    auth.signedIn -> ShipmentsRoute(shipments, stack, listState, ::shareShipment)
                     else -> LoginScreen(
                         form = auth.form,
                         message = auth.message,

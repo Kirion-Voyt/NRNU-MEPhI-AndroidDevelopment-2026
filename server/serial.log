@@ -685,4 +685,4 @@ g [0;1;39msystemd-remount-fs.servic…[0munt Root and Kernel File Systems...
 [!p]104[?7h[6n[32766;32766H[6n[!p]104[?7h[6n[32766;32766H[6n
 Debian GNU/Linux 13 leech-server ttyS0
 
-leech-server login: 
+leech-server login: [  405.165592] clocksource: Long readout interval, skipping watchdog check: cs_nsec: 1155386054 wd_nsec: 1155385485

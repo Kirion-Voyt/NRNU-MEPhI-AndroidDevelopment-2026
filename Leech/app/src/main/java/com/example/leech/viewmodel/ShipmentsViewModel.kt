@@ -27,7 +27,6 @@ data class ShipmentMessage(val id: Long, val text: Int)
 
 data class ShipmentsScreenUiState(
     val list: ShipmentsUiState = ShipmentsUiState.Loading,
-    val selected: Shipment? = null,
     val editor: ShipmentEditorState? = null,
     val pendingDelete: String? = null,
     val message: ShipmentMessage? = null
@@ -62,7 +61,6 @@ class ShipmentsViewModel(
                 }
                 nextNumber = next
                 publishList(items)
-                saved.get<String>("selected")?.let(::open)
                 saved.get<Bundle>("draft")?.let { bundle ->
                     val target = bundle.getString("target").orEmpty()
                     if (target == NEW_SHIPMENT || find(target)?.canEdit == true) {
@@ -89,17 +87,6 @@ class ShipmentsViewModel(
     }
 
     private fun find(number: String) = shipments.find { it.number == number }
-
-    fun open(number: String) {
-        val shipment = find(number) ?: return
-        saved["selected"] = number
-        _state.value = _state.value.copy(selected = shipment)
-    }
-
-    fun close() {
-        saved.remove<String>("selected")
-        _state.value = _state.value.copy(selected = null)
-    }
 
     fun create() = changeDraft(NEW_SHIPMENT, ShipmentDraft("", "", "", ""))
 
@@ -150,7 +137,6 @@ class ShipmentsViewModel(
         store.save(items, next)
         nextNumber = next
         publishList(items)
-        if (_state.value.selected?.number == target) open(target)
         closeEditor()
     }
 
@@ -172,7 +158,6 @@ class ShipmentsViewModel(
         val items = shipments.filterNot { it.number == number }
         store.save(items, nextNumber)
         publishList(items)
-        if (_state.value.selected?.number == number) close()
         if (_state.value.editor?.target == number) closeEditor()
     }
 
