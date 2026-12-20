@@ -24,8 +24,10 @@ import com.example.leech.view.LoginScreen
 import com.example.leech.view.ShipmentDetailsScreen
 import com.example.leech.view.ShipmentEditorScreen
 import com.example.leech.view.ShipmentsScreen
+import kotlinx.coroutines.delay
 
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 class MainActivity : ComponentActivity() {
     private lateinit var login: LoginController
@@ -43,13 +45,15 @@ class MainActivity : ComponentActivity() {
         sharedView = if (savedInstanceState == null) {
             sharedViewFrom(intent)
         } else {
-            savedInstanceState.getString(SHARED_SHIPMENT)?.let { decodeSharedView(Uri.parse(it)) }
+            savedInstanceState.getString(SHARED_SHIPMENT)?.let {
+                decodeSharedView(Uri.parse(it))
+            }
         }
 
         enableEdgeToEdge()
         setContent {
             LaunchedEffect(login.isSignedIn) {
-                //kotlinx.coroutines.delay(2_000)
+                //delay(2_000.milliseconds)
                 if (login.isSignedIn) shipments.load()
             }
             val selected = shipments.selected
