@@ -13,35 +13,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.lifecycleScope
-import com.example.leech.controller.LoginController
-import com.example.leech.controller.ShipmentController
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.leech.viewmodel.LoginViewModel
+import com.example.leech.viewmodel.ShipmentsViewModel
 import com.example.leech.model.Shipment
 import com.example.leech.model.ShipmentSnapshotLink
-import com.example.leech.model.ShipmentStore
 import com.example.leech.ui.theme.LeechTheme
 import com.example.leech.view.LoginScreen
 import com.example.leech.view.ShipmentDetailsScreen
-import com.example.leech.view.ShipmentEditorScreen
-import com.example.leech.view.ShipmentsScreen
-import kotlinx.coroutines.delay
+import com.example.leech.view.ShipmentsRoute
 
-import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
 
 class MainActivity : ComponentActivity() {
-    private lateinit var login: LoginController
-    private lateinit var shipments: ShipmentController
+    private lateinit var login: LoginViewModel
+    private lateinit var shipments: ShipmentsViewModel
     private var sharedView by mutableStateOf<SharedView?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        login = ViewModelProvider(this)[LoginController::class.java]
-        shipments = ShipmentController(
-            ShipmentStore(applicationContext),
-            savedInstanceState?.getString(SELECTED_SHIPMENT),
-            savedInstanceState?.getString(SHIPMENT_EDITOR)
-        )
+        login = ViewModelProvider(this)[LoginViewModel::class.java]
+        shipments = ViewModelProvider(this)[ShipmentsViewModel::class.java]
         sharedView = if (savedInstanceState == null) {
             sharedViewFrom(intent)
         } else {
@@ -52,19 +43,16 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
         setContent {
-            LaunchedEffect(login.isSignedIn) {
-                //delay(2_000.milliseconds)
-                if (login.isSignedIn) shipments.load()
+            val auth by login.state.collectAsStateWithLifecycle()
+            LaunchedEffect(auth.signedIn) {
+                if (auth.signedIn) shipments.loadIfNeeded()
             }
-            val selected = shipments.selected
             val shared = sharedView
             BackHandler {
                 when {
                     shared != null -> closeSharedShipment()
-                    shipments.editor != null -> shipments.closeEditor()
-                    selected != null -> shipments.close()
-                    login.busy -> Unit
-                    login.isSignedIn -> login.logout(::finishAndRemoveTask)
+                    auth.busy -> Unit
+                    auth.signedIn -> login.logout(::finishAndRemoveTask)
                     else -> finishAndRemoveTask()
                 }
             }
@@ -74,37 +62,14 @@ class MainActivity : ComponentActivity() {
                         shipment = shared.shipment,
                         onBack = ::closeSharedShipment
                     )
-                    login.isSignedIn && shipments.editor != null -> ShipmentEditorScreen(
-                        shipment = shipments.editedShipment,
-                        onBack = shipments::closeEditor,
-                        onSave = { draft ->
-                            shipments.save(
-                                draft,
-                                getString(R.string.shipment_initial_stage),
-                                getString(R.string.shipment_manager_unassigned)
-                            )
-                        }
-                    )
-                    login.isSignedIn && selected != null -> ShipmentDetailsScreen(
-                        shipment = selected,
-                        onBack = shipments::close,
-                        onShare = { shareShipment(selected) }
-                    )
-                    login.isSignedIn -> ShipmentsScreen(
-                        state = shipments.uiState,
-                        onRetry = { lifecycleScope.launch { shipments.load() } },
-                        onOpenShipment = shipments::open,
-                        onCreateShipment = shipments::create,
-                        onEditShipment = shipments::edit,
-                        onDeleteShipment = shipments::delete
-                    )
+                    auth.signedIn -> ShipmentsRoute(shipments, ::shareShipment)
                     else -> LoginScreen(
-                        form = login.form,
-                        message = login.message,
+                        form = auth.form,
+                        message = auth.message,
                         onLoginChange = login::changeLogin,
                         onPasswordChange = login::changePassword,
                         onSubmit = login::submit,
-                        busy = login.busy,
+                        busy = auth.busy,
                         onRegister = login::register
                     )
                 }
@@ -120,8 +85,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putString(SELECTED_SHIPMENT, shipments.selectedNumber)
-        outState.putString(SHIPMENT_EDITOR, shipments.editingNumber)
         outState.putString(SHARED_SHIPMENT, sharedView?.restoreLink)
     }
 
@@ -157,8 +120,6 @@ class MainActivity : ComponentActivity() {
 
     private data class SharedView(val shipment: Shipment?, val restoreLink: String)
     private companion object {
-        const val SELECTED_SHIPMENT = "selected_shipment"
-        const val SHIPMENT_EDITOR = "shipment_editor"
         const val SHARED_SHIPMENT = "shared_shipment"
     }
 }
