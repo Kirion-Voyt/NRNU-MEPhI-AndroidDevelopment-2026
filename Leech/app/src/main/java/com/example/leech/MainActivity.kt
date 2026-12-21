@@ -27,14 +27,16 @@ import com.example.leech.view.SharedDetailRoute
 import com.example.leech.view.ShipmentsRoute
 
 
+private const val OFFLINE_MODE = true
+
 class MainActivity : ComponentActivity() {
-    private lateinit var login: LoginViewModel
+    private val offline = BuildConfig.DEBUG && OFFLINE_MODE
     private lateinit var shipments: ShipmentsViewModel
     private var sharedView by mutableStateOf<SharedView?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        login = ViewModelProvider(this)[LoginViewModel::class.java]
+        val login = if (offline) null else ViewModelProvider(this)[LoginViewModel::class.java]
         shipments = ViewModelProvider(this)[ShipmentsViewModel::class.java]
         sharedView = if (savedInstanceState == null) {
             sharedViewFrom(intent)
@@ -46,9 +48,9 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
         setContent {
-            val auth by login.state.collectAsStateWithLifecycle()
-            LaunchedEffect(auth.signedIn) {
-                if (auth.signedIn) shipments.loadIfNeeded()
+            val auth = login?.state?.collectAsStateWithLifecycle()?.value
+            LaunchedEffect(auth?.signedIn) {
+                if (offline || auth?.signedIn == true) shipments.loadIfNeeded()
             }
             val stack = rememberNavBackStack(ShipmentList)
             val listState = rememberLazyListState()
@@ -56,8 +58,8 @@ class MainActivity : ComponentActivity() {
             BackHandler {
                 when {
                     shared != null -> closeSharedShipment()
-                    auth.busy -> Unit
-                    auth.signedIn -> login.logout(::finishAndRemoveTask)
+                    auth?.busy == true -> Unit
+                    auth?.signedIn == true -> login?.logout(::finishAndRemoveTask)
                     else -> finishAndRemoveTask()
                 }
             }
@@ -67,8 +69,8 @@ class MainActivity : ComponentActivity() {
                         shipment = shared.shipment,
                         onBack = ::closeSharedShipment
                     )
-                    auth.signedIn -> ShipmentsRoute(shipments, stack, listState, ::shareShipment)
-                    else -> LoginScreen(
+                    offline || auth?.signedIn == true -> ShipmentsRoute(shipments, stack, listState, ::shareShipment)
+                    login != null && auth != null -> LoginScreen(
                         form = auth.form,
                         message = auth.message,
                         onLoginChange = login::changeLogin,
