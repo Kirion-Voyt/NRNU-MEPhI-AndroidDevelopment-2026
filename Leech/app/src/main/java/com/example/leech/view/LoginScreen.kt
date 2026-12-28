@@ -47,6 +47,7 @@ fun LoginScreen(
     onLoginChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
     onSubmit: () -> Unit,
+    busy: Boolean = false,
     onRegister: () -> Unit
 ) {
     val fieldShape = RoundedCornerShape(20.dp)
@@ -104,8 +105,8 @@ fun LoginScreen(
                     colors = fieldColors
                 )
 
-                Button(onClick = onSubmit, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.login_button))
+                Button(onClick = onSubmit, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(if (busy) R.string.login_wait else R.string.login_button))
                 }
                 TextButton(onClick = onRegister, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                     Text(stringResource(R.string.register_button), color = MaterialTheme.colorScheme.onSurface)
@@ -130,6 +131,6 @@ fun LoginScreen(
 @Composable
 private fun LoginPreview() {
     LeechTheme {
-        LoginScreen(LoginForm(), null, {}, {}, {}, {})
+        LoginScreen(LoginForm(), null, {}, {}, {}, onRegister = {})
     }
 }

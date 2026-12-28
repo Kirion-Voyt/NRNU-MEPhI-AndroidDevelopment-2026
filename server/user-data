@@ -1,0 +1,80 @@
+#cloud-config
+users:
+  - name: leech
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    lock_passwd: true
+    ssh_authorized_keys:
+      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFxV3N8bpPQHHImQReJakOFH5vAf5bm1TJYqQZ9QSa5q acer@DESKTOP-IV22F4S
+ssh_pwauth: false
+package_update: true
+packages:
+  - postgresql
+  - python3-psycopg2
+write_files:
+  - path: /opt/leech/health.py
+    permissions: '0644'
+    content: |
+      import json
+      from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+      import psycopg2
+
+
+      class HealthHandler(BaseHTTPRequestHandler):
+          def do_GET(self):
+              if self.path != "/health":
+                  self.reply(404, {"status": "not_found"})
+                  return
+
+              try:
+                  with psycopg2.connect(dbname="leech", connect_timeout=2) as connection:
+                      with connection.cursor() as cursor:
+                          cursor.execute("SELECT 1")
+                          cursor.fetchone()
+              except psycopg2.Error:
+                  self.reply(503, {"status": "unavailable", "database": "unavailable"})
+                  return
+              finally:
+                  if "connection" in locals():
+                      connection.close()
+
+              self.reply(200, {"status": "ok", "database": "ok"})
+
+          def reply(self, status, data):
+              body = json.dumps(data).encode()
+              self.send_response(status)
+              self.send_header("Content-Type", "application/json")
+              self.send_header("Content-Length", str(len(body)))
+              self.end_headers()
+              self.wfile.write(body)
+
+
+      ThreadingHTTPServer(("0.0.0.0", 8000), HealthHandler).serve_forever()
+  - path: /etc/systemd/system/leech-api.service
+    permissions: '0644'
+    content: |
+      [Unit]
+      Description=Leech local health API
+      After=postgresql.service
+      Requires=postgresql.service
+
+      [Service]
+      User=leech-api
+      ExecStart=/usr/bin/python3 /opt/leech/health.py
+      Restart=on-failure
+      NoNewPrivileges=true
+      ProtectSystem=strict
+      ProtectHome=true
+      PrivateTmp=true
+
+      [Install]
+      WantedBy=multi-user.target
+runcmd:
+  - [systemctl, enable, --now, postgresql.service]
+  - [useradd, --system, --no-create-home, --shell, /usr/sbin/nologin, leech-api]
+  - [runuser, -u, postgres, --, createuser, leech-api]
+  - [runuser, -u, postgres, --, createdb, --owner=leech-api, leech]
+  - [systemctl, daemon-reload]
+  - [systemctl, enable, --now, leech-api.service]

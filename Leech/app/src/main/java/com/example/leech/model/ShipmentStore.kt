@@ -8,6 +8,7 @@ class ShipmentStore(context: Context) {
     private val preferences = context.getSharedPreferences("shipments", Context.MODE_PRIVATE)
 
     fun load(): List<Shipment> {
+        //val saved = "[]"
         val saved = preferences.getString("items", null) ?: return demoShipments
         val items = JSONArray(saved)
         return List(items.length()) { index ->

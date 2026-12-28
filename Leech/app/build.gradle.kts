@@ -9,6 +9,13 @@ require(firebaseProjectId.isEmpty() || Regex("[a-z][a-z0-9-]{4,28}[a-z0-9]").mat
 }
 val shipmentLinkHost = firebaseProjectId.takeIf { it.isNotEmpty() }?.let { "$it.web.app" }.orEmpty()
 
+val debugAuthUrl = providers.gradleProperty("leechDebugAuthUrl").orElse("https://10.0.1.11:8443").get()
+val releaseAuthUrl = providers.gradleProperty("leechAuthUrl").orElse("").get()
+val httpsOrigin = Regex("""https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?/?""")
+require(httpsOrigin.matches(debugAuthUrl) && (releaseAuthUrl.isEmpty() || httpsOrigin.matches(releaseAuthUrl))) {
+    "Authentication URLs must be HTTPS origins."
+}
+
 android {
     namespace = "com.example.leech"
     compileSdk {
@@ -28,7 +35,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "AUTH_BASE_URL", "\"$debugAuthUrl\"")
+        }
         release {
+            buildConfigField("String", "AUTH_BASE_URL", "\"$releaseAuthUrl\"")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")

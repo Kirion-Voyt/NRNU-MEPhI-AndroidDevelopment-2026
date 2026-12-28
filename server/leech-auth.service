@@ -1,0 +1,16 @@
+[Unit]
+Description=Leech HTTPS authentication API
+After=postgresql.service network.target
+Requires=postgresql.service
+
+[Service]
+User=leech-api
+ExecStart=/usr/bin/python3 /opt/leech/auth_api.py
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

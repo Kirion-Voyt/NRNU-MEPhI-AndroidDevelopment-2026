@@ -1,0 +1,41 @@
+BEGIN;
+
+CREATE TABLE clients (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name text NOT NULL CHECK (btrim(name) <> ''),
+    inn text,
+    kpp text,
+    ogrn text,
+    legal_address text,
+    actual_address text,
+    ruble_settlement_account text,
+    bank_name text,
+    bank_correspondent_account text,
+    bank_bik text,
+    bank_inn text,
+    general_director_name text,
+    chief_accountant_name text,
+    email text,
+    website text,
+    phone text,
+    contact_name text,
+    contact_position text,
+    contact_email text,
+    contact_phone text,
+    referrer_name text,
+    referrer_position text,
+    referrer_email text,
+    referrer_phone text,
+    personal_manager_name text,
+    personal_manager_position text,
+    personal_manager_email text,
+    personal_manager_phone text,
+    customs_only boolean NOT NULL DEFAULT false,
+    customs_and_delivery boolean NOT NULL DEFAULT false,
+    customs_delivery_and_certification boolean NOT NULL DEFAULT false,
+    outsourcing boolean NOT NULL DEFAULT false,
+    other_service boolean NOT NULL DEFAULT false,
+    notes text
+);
+
+COMMIT;

@@ -7,5 +7,4 @@ data class LoginForm(
     val isComplete: Boolean
         get() = login.isNotBlank() && password.isNotBlank()
 
-    fun matchesDemoAccount(): Boolean = login.trim() == "admin" && password == "1234"
 }
