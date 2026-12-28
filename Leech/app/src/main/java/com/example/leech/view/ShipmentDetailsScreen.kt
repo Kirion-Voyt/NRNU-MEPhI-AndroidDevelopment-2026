@@ -25,7 +25,8 @@ import com.example.leech.model.Shipment
 fun ShipmentDetailsScreen(
     shipment: Shipment?,
     onBack: () -> Unit,
-    onShare: (() -> Unit)? = null
+    onShare: (() -> Unit)? = null,
+    onEdit: (() -> Unit)? = null
 ) {
     Scaffold { innerPadding ->
         Column(Modifier.padding(innerPadding)) {
@@ -61,6 +62,9 @@ fun ShipmentDetailsScreen(
                 if (onShare == null) {
                     Text(stringResource(R.string.shipment_read_only))
                 } else {
+                    if (onEdit != null) {
+                        TextButton(onClick = onEdit) { Text(stringResource(R.string.edit_shipment)) }
+                    }
                     TextButton(onClick = onShare) {
                         Text(
                             stringResource(R.string.shipment_share),
