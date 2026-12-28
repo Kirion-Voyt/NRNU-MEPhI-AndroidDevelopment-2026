@@ -31,8 +31,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,22 +46,24 @@ import com.example.leech.model.canDelete
 import com.example.leech.model.canEdit
 import com.example.leech.ui.theme.CreateShipmentYellow
 import com.example.leech.ui.theme.FieldBackground
-import kotlinx.coroutines.launch
+import com.example.leech.viewmodel.ShipmentsScreenUiState
 
 @Composable
 fun ShipmentsScreen(
-    state: ShipmentsUiState,
-    onRetry: () -> Unit,
-    onOpenShipment: (String) -> Unit,
-    onCreateShipment: () -> Unit,
-    onEditShipment: (String) -> Unit,
-    onDeleteShipment: (String) -> Unit
+    uiState: ShipmentsScreenUiState,
+    onRetry: () -> Unit = {},
+    onOpenShipment: (String) -> Unit = {},
+    onCreateShipment: () -> Unit = {},
+    onEditShipment: (String) -> Unit = {},
+    onDeleteShipment: (String) -> Unit = {},
+    onCancelDelete: () -> Unit = {},
+    onConfirmDelete: () -> Unit = {},
+    onMenuSelect: () -> Unit = {},
+    snackbarHost: SnackbarHostState? = null
 ) {
+    val state = uiState.list
     var menuNumber by remember { mutableStateOf<String?>(null) }
-    var deleteNumber by rememberSaveable { mutableStateOf<String?>(null) }
-    val snackbarHost = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val unavailable = stringResource(R.string.menu_unavailable)
+    var menuExpanded by remember { mutableStateOf(false) }
     val createShipment = stringResource(R.string.create_shipment)
     val loadingDescription = stringResource(R.string.shipments_loading)
 
@@ -99,7 +99,7 @@ fun ShipmentsScreen(
                 }
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHost) }
+        snackbarHost = { snackbarHost?.let { SnackbarHost(it) } }
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             Surface(
@@ -116,12 +116,11 @@ fun ShipmentsScreen(
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.titleLarge
                     )
-                    ShipmentsMenu {
-                        scope.launch {
-                            snackbarHost.currentSnackbarData?.dismiss()
-                            snackbarHost.showSnackbar(unavailable)
-                        }
-                    }
+                    ShipmentsMenu(
+                        expanded = menuExpanded,
+                        onExpandedChange = { menuExpanded = it },
+                        onSelect = onMenuSelect
+                    )
                 }
             }
             when (state) {
@@ -177,7 +176,7 @@ fun ShipmentsScreen(
                                             text = { Text(stringResource(R.string.delete_shipment)) },
                                             onClick = {
                                                 menuNumber = null
-                                                deleteNumber = shipment.number
+                                                onDeleteShipment(shipment.number)
                                             }
                                         )
                                     }
@@ -189,20 +188,17 @@ fun ShipmentsScreen(
             }
         }
     }
-    deleteNumber?.let { number ->
+    uiState.pendingDelete?.let { number ->
         AlertDialog(
-            onDismissRequest = { deleteNumber = null },
+            onDismissRequest = onCancelDelete,
             title = { Text(stringResource(R.string.delete_shipment_title, number)) },
             confirmButton = {
-                TextButton(onClick = {
-                    deleteNumber = null
-                    onDeleteShipment(number)
-                }) {
+                TextButton(onClick = onConfirmDelete) {
                     Text(stringResource(R.string.delete_shipment_confirm))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deleteNumber = null }) {
+                TextButton(onClick = onCancelDelete) {
                     Text(stringResource(R.string.cancel_action))
                 }
             }
@@ -211,8 +207,7 @@ fun ShipmentsScreen(
 }
 
 @Composable
-private fun ShipmentsMenu(onSelect: () -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
+private fun ShipmentsMenu(expanded: Boolean, onExpandedChange: (Boolean) -> Unit, onSelect: () -> Unit) {
     val menuLabel = stringResource(R.string.shipments_menu)
     val iconColor = MaterialTheme.colorScheme.onPrimary
     val items = listOf(
@@ -224,7 +219,7 @@ private fun ShipmentsMenu(onSelect: () -> Unit) {
 
     Box {
         IconButton(
-            onClick = { expanded = true },
+            onClick = { onExpandedChange(true) },
             modifier = Modifier.semantics { contentDescription = menuLabel }
         ) {
             Canvas(Modifier.size(24.dp)) {
@@ -243,7 +238,7 @@ private fun ShipmentsMenu(onSelect: () -> Unit) {
 
         DropdownMenu(
             expanded = expanded,
-            onDismissRequest = { expanded = false },
+            onDismissRequest = { onExpandedChange(false) },
             properties = PopupProperties(focusable = false),
             containerColor = MaterialTheme.colorScheme.surface
         ) {
@@ -251,7 +246,7 @@ private fun ShipmentsMenu(onSelect: () -> Unit) {
                 DropdownMenuItem(
                     text = { Text(stringResource(label)) },
                     onClick = {
-                        expanded = false
+                        onExpandedChange(false)
                         onSelect()
                     }
                 )
